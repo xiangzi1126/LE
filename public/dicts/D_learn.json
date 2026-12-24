@@ -1,0 +1,200 @@
+[
+  {
+    "name": "diary",
+    "trans": ["n. 日记，工作日志"],
+    "usphone": "ˈdaɪəri",
+    "ukphone": "ˈdaɪəri"
+  },
+  {
+    "name": "turned out to be",
+    "trans": ["phr. 结果是，原来是"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "performance",
+    "trans": ["n. 性能；表现"],
+    "usphone": "pəˈfɔːməns",
+    "ukphone": "pəˈfɔːməns"
+  },
+  {
+    "name": "look into an issue",
+    "trans": ["phr. 调查/排查一个问题"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "customer",
+    "trans": ["n. 客户，顾客"],
+    "usphone": "ˈkʌstəmə",
+    "ukphone": "ˈkʌstəmə"
+  },
+  {
+    "name": "report",
+    "trans": ["n. 报告；v. 上报，汇报"],
+    "usphone": "rɪˈpɔːt",
+    "ukphone": "rɪˈpɔːt"
+  },
+  {
+    "name": "consistently",
+    "trans": ["adv. 稳定地，一贯地，持续地"],
+    "usphone": "kənˈsɪstəntli",
+    "ukphone": "kənˈsɪstəntli"
+  },
+  {
+    "name": "initialization",
+    "trans": ["n. 初始化"],
+    "usphone": "ɪˌnɪʃəlaɪˈzeɪʃn",
+    "ukphone": "ɪˌnɪʃəlaɪˈzeɪʃn"
+  },
+  {
+    "name": "get stuck",
+    "trans": ["phr. 卡住，陷入困境"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "random",
+    "trans": ["adj. 随机的，任意的"],
+    "usphone": "ˈrændəm",
+    "ukphone": "ˈrændəm"
+  },
+  {
+    "name": "glitch",
+    "trans": ["n. 小故障，异常（偶发的）"],
+    "usphone": "ɡlɪtʃ",
+    "ukphone": "ɡlɪtʃ"
+  },
+  {
+    "name": "comparison",
+    "trans": ["n. 比较，对比"],
+    "usphone": "kəmˈpærɪsn",
+    "ukphone": "kəmˈpærɪsn"
+  },
+  {
+    "name": "suggest",
+    "trans": ["v. 建议；表明"],
+    "usphone": "səˈdʒest",
+    "ukphone": "səˈdʒest"
+  },
+  {
+    "name": "be related to",
+    "trans": ["phr. 与…相关"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "network negotiation",
+    "trans": ["phr. 网络协商（如连接参数协商）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "rather than",
+    "trans": ["phr. 而不是，而非"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "operating system",
+    "trans": ["n. 操作系统（OS）"],
+    "usphone": "ˈɒpəreɪtɪŋ ˈsɪstəm",
+    "ukphone": "ˈɒpəreɪtɪŋ ˈsɪstəm"
+  },
+  {
+    "name": "configuration",
+    "trans": ["n. 配置，设置"],
+    "usphone": "kənˌfɪɡjəˈreɪʃn",
+    "ukphone": "kənˌfɪɡjəˈreɪʃn"
+  },
+  {
+    "name": "root cause",
+    "trans": ["n. 根本原因（排障高频）"],
+    "usphone": "ruːt kɔːz",
+    "ukphone": "ruːt kɔːz"
+  },
+  {
+    "name": "inbound traffic",
+    "trans": ["n. 入站流量"],
+    "usphone": "ˈɪnbaʊnd ˈtræfɪk",
+    "ukphone": "ˈɪnbaʊnd ˈtræfɪk"
+  },
+  {
+    "name": "once",
+    "trans": ["conj. 一旦；adv. 曾经"],
+    "usphone": "wʌns",
+    "ukphone": "wʌns"
+  },
+  {
+    "name": "required",
+    "trans": ["adj. 必需的，规定的"],
+    "usphone": "rɪˈkwaɪəd",
+    "ukphone": "rɪˈkwaɪəd"
+  },
+  {
+    "name": "dropped to",
+    "trans": ["phr. 下降到（某数值）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "The reason makes sense",
+    "trans": ["phr. 这个理由说得通"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "handle",
+    "trans": ["v. 处理，应对；n. 句柄"],
+    "usphone": "ˈhændl",
+    "ukphone": "ˈhændl"
+  },
+  {
+    "name": "high-throughput data",
+    "trans": ["n. 高吞吐量数据"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "program",
+    "trans": ["n. 程序；v. 编程"],
+    "usphone": "ˈprəʊɡræm",
+    "ukphone": "ˈprəʊɡræm"
+  },
+  {
+    "name": "press",
+    "trans": ["v. 按下（按键）"],
+    "usphone": "pres",
+    "ukphone": "pres"
+  },
+  {
+    "name": "format",
+    "trans": ["n. 格式；v. 格式化"],
+    "usphone": "ˈfɔːmæt",
+    "ukphone": "ˈfɔːmæt"
+  },
+  {
+    "name": "cursor",
+    "trans": ["n. 光标"],
+    "usphone": "ˈkɜːsə",
+    "ukphone": "ˈkɜːsə"
+  },
+  {
+    "name": "directory",
+    "trans": ["n. 目录（文件夹）"],
+    "usphone": "dəˈrektəri",
+    "ukphone": "dəˈrektəri"
+  },
+  {
+    "name": "menu",
+    "trans": ["n. 菜单"],
+    "usphone": "ˈmenjuː",
+    "ukphone": "ˈmenjuː"
+  },
+  {
+    "name": "option",
+    "trans": ["n. 选项，参数"],
+    "usphone": "ˈɒpʃn",
+    "ukphone": "ˈɒpʃn"
+  }
+]
