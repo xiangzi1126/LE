@@ -252,7 +252,7 @@ const chinaExam: DictionaryResource[] = [
     category: '中国考试',
     tags: ['生词本', '自定义'],
     url: '/dicts/D_learn.json',
-    length: 33,
+    length: 68,
     language: 'en',
     languageCategory: 'en',
   },

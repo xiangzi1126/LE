@@ -196,5 +196,215 @@
     "trans": ["n. 选项，参数"],
     "usphone": "ˈɒpʃn",
     "ukphone": "ˈɒpʃn"
+  },
+  {
+    "name": "probe",
+    "trans": ["v. 探测，探查；n. 探头，探测器"],
+    "usphone": "prəʊb",
+    "ukphone": "prəʊb"
+  },
+  {
+    "name": "probe packets",
+    "trans": ["phr. 探测包（用于检测网络路径的探测数据包）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "silently",
+    "trans": ["adv. 无声地，悄悄地"],
+    "usphone": "ˈsaɪləntli",
+    "ukphone": "ˈsaɪləntli"
+  },
+  {
+    "name": "has to wait",
+    "trans": ["phr. 不得不等待"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "attempt",
+    "trans": ["n./v. 尝试，企图"],
+    "usphone": "əˈtempt",
+    "ukphone": "əˈtempt"
+  },
+  {
+    "name": "connection attempt",
+    "trans": ["phr. 连接尝试"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "fall back to",
+    "trans": ["phr. 回退到，退而求其次（如 fallback 机制）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "explain",
+    "trans": ["v. 解释，说明"],
+    "usphone": "ɪkˈspleɪn",
+    "ukphone": "ɪkˈspleɪn"
+  },
+  {
+    "name": "delay",
+    "trans": ["n./v. 延迟，延误"],
+    "usphone": "dɪˈleɪ",
+    "ukphone": "dɪˈleɪ"
+  },
+  {
+    "name": "allowed",
+    "trans": ["adj. 被允许的（be allowed to do）"],
+    "usphone": "əˈlaʊd",
+    "ukphone": "əˈlaʊd"
+  },
+  {
+    "name": "immediately",
+    "trans": ["adv. 立即，马上"],
+    "usphone": "ɪˈmiːdiətli",
+    "ukphone": "ɪˈmiːdiətli"
+  },
+  {
+    "name": "takeaway",
+    "trans": ["n. 要点，收获；（美）外卖"],
+    "usphone": "ˈteɪkəweɪ",
+    "ukphone": "ˈteɪkəweɪ"
+  },
+  {
+    "name": "specifically",
+    "trans": ["adv. 具体来说；专门地"],
+    "usphone": "spəˈsɪfɪkli",
+    "ukphone": "spəˈsɪfɪkli"
+  },
+  {
+    "name": "whether",
+    "trans": ["conj. 是否"],
+    "usphone": "ˈweðə",
+    "ukphone": "ˈweðə"
+  },
+  {
+    "name": "is being blocked",
+    "trans": ["phr. 正被阻断/拦截（被动进行时，排障高频）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "along the network path",
+    "trans": ["phr. 沿着网络路径"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "fuse",
+    "trans": ["n. 保险丝；v. 熔合，融合"],
+    "usphone": "fjuːz",
+    "ukphone": "fjuːz"
+  },
+  {
+    "name": "fusion",
+    "trans": ["n. 融合，聚变"],
+    "usphone": "ˈfjuːʒn",
+    "ukphone": "ˈfjuːʒn"
+  },
+  {
+    "name": "refuse",
+    "trans": ["v. 拒绝"],
+    "usphone": "rɪˈfjuːz",
+    "ukphone": "rɪˈfjuːz"
+  },
+  {
+    "name": "confuse",
+    "trans": ["v. 使困惑，混淆"],
+    "usphone": "kənˈfjuːz",
+    "ukphone": "kənˈfjuːz"
+  },
+  {
+    "name": "confused",
+    "trans": ["adj. 感到困惑的（人作主语）"],
+    "usphone": "kənˈfjuːzd",
+    "ukphone": "kənˈfjuːzd"
+  },
+  {
+    "name": "confusing",
+    "trans": ["adj. 令人困惑的（物作主语）"],
+    "usphone": "kənˈfjuːzɪŋ",
+    "ukphone": "kənˈfjuːzɪŋ"
+  },
+  {
+    "name": "infuse",
+    "trans": ["v. 注入，灌输；浸泡"],
+    "usphone": "ɪnˈfjuːz",
+    "ukphone": "ɪnˈfjuːz"
+  },
+  {
+    "name": "diffuse",
+    "trans": ["v. 扩散，散布；adj. 弥漫的"],
+    "usphone": "dɪˈfjuːz",
+    "ukphone": "dɪˈfjuːz"
+  },
+  {
+    "name": "diffuser",
+    "trans": ["n. 扩散器"],
+    "usphone": "dɪˈfjuːzə",
+    "ukphone": "dɪˈfjuːzə"
+  },
+  {
+    "name": "transfusion",
+    "trans": ["n. 输血"],
+    "usphone": "trænsˈfjuːʒn",
+    "ukphone": "trænsˈfjuːʒn"
+  },
+  {
+    "name": "profuse",
+    "trans": ["adj. 大量的，极多的（如 profuse sweating 大汗淋漓）"],
+    "usphone": "prəˈfjuːs",
+    "ukphone": "prəˈfjuːs"
+  },
+  {
+    "name": "on your mind",
+    "trans": ["phr. 心事，挂在心上（What's on your mind?）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "all ears",
+    "trans": ["phr. 洗耳恭听（I'm all ears）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "go ahead",
+    "trans": ["phr. 说吧/做吧，请便"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "take your time",
+    "trans": ["phr. 慢慢来，不着急"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "feel free",
+    "trans": ["phr. 请随意（feel free to ask）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "spot on",
+    "trans": ["phr. 完全正确，说得准"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "nailed the phrasing",
+    "trans": ["phr. 措辞用得恰到好处（nail = 完美做到）"],
+    "usphone": "",
+    "ukphone": ""
+  },
+  {
+    "name": "to keep practicing",
+    "trans": ["phr. 继续练习"],
+    "usphone": "",
+    "ukphone": ""
   }
 ]

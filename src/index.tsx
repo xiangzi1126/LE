@@ -17,6 +17,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 const AnalysisPage = lazy(() => import('./pages/Analysis'))
 const GalleryPage = lazy(() => import('./pages/Gallery-N'))
+const QuizPage = lazy(() => import('./pages/Quiz'))
+const TodayPage = lazy(() => import('./pages/Today'))
 
 if (process.env.NODE_ENV === 'production') {
   // for prod
@@ -54,7 +56,9 @@ function Root() {
               <Route path="/*" element={<Navigate to="/mobile" replace />} />
             ) : (
               <>
-                <Route index element={<TypingPage />} />
+                <Route index element={<TodayPage />} />
+                <Route path="/typing" element={<TypingPage />} />
+                <Route path="/quiz" element={<QuizPage />} />
                 <Route path="/gallery" element={<GalleryPage />} />
                 <Route path="/analysis" element={<AnalysisPage />} />
                 <Route path="/error-book" element={<ErrorBook />} />

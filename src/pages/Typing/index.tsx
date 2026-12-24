@@ -52,7 +52,7 @@ const App: React.FC = () => {
   useEffect(() => {
     const id = currentDictId
     if (!(id in idDictionaryMap)) {
-      setCurrentDictId('cet4')
+      setCurrentDictId('Oxford3000')
       setCurrentChapter(0)
       return
     }
