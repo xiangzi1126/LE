@@ -283,7 +283,7 @@ export default function QuizPage() {
   useEffect(() => {
     if (phase !== 'running' || answered === null) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.defaultPrevented) {
         e.preventDefault()
         nextQuestion()
       }
@@ -586,7 +586,12 @@ export function QuizQuestion({
             disabled={answered !== null}
             onChange={(e) => onInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && inputValue.trim()) onSubmitInput()
+              if (e.key === 'Enter' && inputValue.trim()) {
+                // 同一次回车只提交答案，不能再触发页面级的“下一题”。
+                e.preventDefault()
+                e.stopPropagation()
+                onSubmitInput()
+              }
             }}
             placeholder="输入单词后按回车"
             className={`w-full rounded-lg border-2 px-4 py-3 text-center text-2xl outline-none ${

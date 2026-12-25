@@ -19,8 +19,8 @@ function Phonetic({ word }: PhoneticProps) {
         isTextSelectable && 'select-text'
       }`}
     >
-      {phoneticConfig.type === 'us' && usphone && <span>{`AmE: [${usphone}]`}</span>}
-      {phoneticConfig.type === 'uk' && ukphone && <span>{`BrE: [${ukphone}]`}</span>}
+      {phoneticConfig.type === 'us' && usphone && <span>{`美音：[${usphone}]`}</span>}
+      {phoneticConfig.type === 'uk' && ukphone && <span>{`英音：[${ukphone}]`}</span>}
     </div>
   )
 }

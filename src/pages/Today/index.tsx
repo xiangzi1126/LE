@@ -722,6 +722,12 @@ function ReviewRow({
       </div>
       {open && (
         <div className="mt-2 border-t border-gray-100 pt-2 text-xs leading-5 text-gray-500 dark:border-gray-700 dark:text-gray-400">
+          {item.kind === 'record' && item.sourceRecordId && (
+            <div className="mb-3 rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-900/20">
+              <div className="mb-1 font-medium text-indigo-500">学习详情</div>
+              <div className="whitespace-pre-wrap break-words text-sm leading-6 text-gray-700 dark:text-gray-200">{item.content}</div>
+            </div>
+          )}
           {canQuiz && (
             <div className="mb-2">
               <button

@@ -10,7 +10,7 @@ import { QuizQuestion, type QItem, type QuizType } from '@/pages/Quiz'
 import { quizHistoryAtom, todayStr, uid, type ReviewItem } from '@/store/review'
 
 const TYPES: QuizType[] = ['A', 'B', 'C', 'D']
-const QUIZ_LEN = 8
+const QUIZ_SIZE = 10
 const EMPTY_STATS: Record<QuizType, { attempts: number; firstCorrect: number }> = {
   A: { attempts: 0, firstCorrect: 0 },
   B: { attempts: 0, firstCorrect: 0 },
@@ -27,11 +27,18 @@ function shuffle<T>(arr: T[]): T[] {
   return a
 }
 
+function makeQueue(words: Word[]): QItem[] {
+  return shuffle(words.map((word) => ({ word, type: TYPES[Math.floor(Math.random() * TYPES.length)] })))
+}
+
 /**
- * 复习小测弹窗：从复习项关联的辞书章节抽最多 8 词，每词随机一种题型。
- * 规则：全部首答正确才算复习通过（晋级下一轮）；任何一题答错 → 复习失败，回到第 1 轮。
+ * 复习小测弹窗：覆盖复习项中的全部单词，每批最多 10 词，每词随机一种题型。
+ * 当前批全部首答正确才进入下一批；答错可立即重测。当天最终未全部通过则回到第 1 轮。
  */
 export default function ReviewQuizModal({ item, onClose, onResult }: { item: ReviewItem; onClose: () => void; onResult: (passed: boolean) => void }) {
+  const [batches, setBatches] = useState<Word[][]>([])
+  const [batchIdx, setBatchIdx] = useState(0)
+  const [attempt, setAttempt] = useState(1)
   const [queue, setQueue] = useState<QItem[]>([])
   const [optionsPool, setOptionsPool] = useState<Word[]>([])
   const [loadError, setLoadError] = useState('')
@@ -46,8 +53,14 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
   const [, setQuizHistory] = useAtom(quizHistoryAtom)
   const startRef = useRef(Date.now())
   const savedRef = useRef(false)
+  const hadFailureRef = useRef(false)
 
-  /* 加载复习项对应的单词：优先按章节切片，否则按 words 名单过滤 */
+  const totalWords = batches.reduce((sum, batch) => sum + batch.length, 0)
+  const current: QItem | undefined = queue[idx]
+  const passed = wrongCount === 0
+  const allPassed = finished && passed && batchIdx === batches.length - 1
+
+  /* 加载复习项对应的全部单词：优先按章节切片，否则按 words 名单过滤 */
   useEffect(() => {
     void (async () => {
       try {
@@ -72,8 +85,11 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
           setLoadError('没有可测验的单词')
           return
         }
-        const picked = shuffle(valid).slice(0, QUIZ_LEN)
-        setQueue(shuffle(picked.map((word) => ({ word, type: TYPES[Math.floor(Math.random() * TYPES.length)] }))))
+        const shuffled = shuffle(valid)
+        const chunks: Word[][] = []
+        for (let i = 0; i < shuffled.length; i += QUIZ_SIZE) chunks.push(shuffled.slice(i, i + QUIZ_SIZE))
+        setBatches(chunks)
+        setQueue(makeQueue(chunks[0]))
       } catch (e) {
         console.error(e)
         setLoadError('词库加载失败，请重试')
@@ -81,14 +97,28 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
     })()
   }, [item])
 
-  const current: QItem | undefined = queue[idx]
-  const passed = wrongCount === 0
+  const startBatch = (nextBatchIdx: number, nextAttempt: number) => {
+    setBatchIdx(nextBatchIdx)
+    setAttempt(nextAttempt)
+    setQueue(makeQueue(batches[nextBatchIdx]))
+    setIdx(0)
+    setAnswered(null)
+    setSelectedName(null)
+    setInputValue('')
+    setWrongCount(0)
+    setWrongNames([])
+    setStats(EMPTY_STATS)
+    setFinished(false)
+    savedRef.current = false
+    startRef.current = Date.now()
+  }
 
   const handleResult = (correct: boolean) => {
-    if (!current) return
+    if (!current || answered !== null) return
     setAnswered(correct)
     setStats((s) => ({ ...s, [current.type]: { attempts: s[current.type].attempts + 1, firstCorrect: s[current.type].firstCorrect + (correct ? 1 : 0) } }))
     if (!correct) {
+      hadFailureRef.current = true
       setWrongCount((c) => c + 1)
       setWrongNames((n) => (n.includes(current.word.name) ? n : [...n, current.word.name]))
       try {
@@ -103,7 +133,7 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
     setFinished(true)
     if (savedRef.current) return
     savedRef.current = true
-    // 成绩快照（每周复盘）
+    // 每一批的每次作答都单独保存，weekly 复盘能看到重测后的进步。
     setQuizHistory((h) => [
       ...h,
       {
@@ -111,7 +141,7 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
         date: todayStr(),
         dictId: item.dictId ?? '',
         dictName: item.dictId ? idDictionaryMap[item.dictId]?.name ?? item.dictId : '',
-        source: `复习小测 · ${item.group ?? item.content.slice(0, 12)}`,
+        source: `复习小测 · ${item.group ?? item.content.slice(0, 12)} · 第${batchIdx + 1}/${batches.length}批 · 第${attempt}次`,
         stats,
         graduated: [],
         wrongWords: wrongNames,
@@ -132,11 +162,21 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
     setInputValue('')
   }
 
+  const handleClose = () => {
+    if (allPassed) {
+      onResult(true)
+      return
+    }
+    // 有失败记录且今天尚未全部通过，退出时才重置复习轮次。
+    if (hadFailureRef.current) onResult(false)
+    else onClose()
+  }
+
   /* Enter 下一题 */
   useEffect(() => {
     if (answered === null || finished) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.defaultPrevented) {
         e.preventDefault()
         next()
       }
@@ -146,19 +186,19 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={handleClose}>
       <div className="max-h-[92vh] w-[min(94vw,680px)] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-800" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <div>
             <div className="text-lg font-bold text-indigo-500">🧪 复习小测</div>
             <div className="max-w-[420px] truncate text-xs text-gray-400">{item.content}</div>
           </div>
-          <button className="text-gray-300 hover:text-gray-500" onClick={onClose}>
+          <button className="text-gray-300 hover:text-gray-500" onClick={handleClose} aria-label="关闭复习小测">
             ✕
           </button>
         </div>
         <div className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-600 dark:bg-amber-900/20">
-          规则：随机抽 {Math.min(QUIZ_LEN, queue.length) || QUIZ_LEN} 词，四种题型随机；<b>全部一次答对</b>才算复习通过晋级下一轮，答错任何一题 → 回到第 1 轮重新复习
+          规则：共 {totalWords || '…'} 词，分 {batches.length || '…'} 批，每批最多 {QUIZ_SIZE} 词；当前批<b>全部一次答对</b>才进入下一批。答错可立即重测，今天最终未全部通过则回到第 1 轮
         </div>
 
         {loadError && (
@@ -178,12 +218,12 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
           <div>
             <div className="mb-3 flex items-center justify-between text-sm text-gray-400">
               <span>
-                第 {idx + 1} / {queue.length} 题 · 已答错 {wrongCount} 题
+                第 {batchIdx + 1} / {batches.length} 批 · 第 {attempt} 次 · 第 {idx + 1} / {queue.length} 题 · 已答错 {wrongCount} 题
               </span>
               <span className="text-xs text-gray-300">1~4 选择 · Enter 下一题</span>
             </div>
             <QuizQuestion
-              key={idx}
+              key={`${batchIdx}-${attempt}-${idx}`}
               q={current}
               pool={optionsPool}
               selectedName={selectedName}
@@ -198,9 +238,9 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
             />
             {answered !== null && (
               <div className={`mt-4 rounded-xl border p-4 ${answered ? 'border-green-300 bg-green-50 dark:bg-green-900/20' : 'border-red-300 bg-red-50 dark:bg-red-900/20'}`}>
-                <div className={answered ? 'text-green-600' : 'text-red-500'}>{answered ? '✓ 正确' : `✗ 答错了，正确答案：${current.word.name}（${current.word.trans.join('；')}）——本题已判复习不通过`}</div>
+                <div className={answered ? 'text-green-600' : 'text-red-500'}>{answered ? '✓ 正确' : `✗ 答错了，正确答案：${current.word.name}（${current.word.trans.join('；')}）——本批结束后可立即重测`}</div>
                 <button className="mt-3 w-full rounded-lg bg-indigo-500 py-2 text-white hover:bg-indigo-600" onClick={next}>
-                  {idx + 1 >= queue.length ? '查看结果 →' : '下一题 →'}
+                  {idx + 1 >= queue.length ? '查看本批结果 →' : '下一题 →'}
                 </button>
               </div>
             )}
@@ -209,14 +249,37 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
 
         {finished && (
           <div className="py-6 text-center">
-            <div className={`text-2xl font-bold ${passed ? 'text-green-500' : 'text-red-500'}`}>{passed ? '🎉 全部答对，复习通过！' : '未通过：有答错的题'}</div>
-            <div className="mt-3 text-sm text-gray-500">
-              共 {queue.length} 题 · 答错 {wrongCount} 题{!passed && wrongNames.length > 0 && `（${wrongNames.join('、')} 已记入错题本）`}
+            <div className={`text-2xl font-bold ${passed ? 'text-green-500' : 'text-red-500'}`}>
+              {passed ? (allPassed ? '🎉 全部批次通过，复习完成！' : `第 ${batchIdx + 1} 批全部答对！`) : '本批未通过，再测一次'}
             </div>
-            <div className="mt-2 text-sm text-gray-400">{passed ? '本批次晋级下一轮复习，节点已按记忆曲线更新' : '本批次回到第 1 轮，明天重新复习'}</div>
-            <button className="mt-6 w-full rounded-lg bg-indigo-500 py-3 font-medium text-white hover:bg-indigo-600" onClick={() => onResult(passed)}>
-              {passed ? '完成复习 ✓' : '知道了，明天再来'}
-            </button>
+            <div className="mt-3 text-sm text-gray-500">
+              本批 {queue.length} 题 · 答错 {wrongCount} 题{!passed && wrongNames.length > 0 && `（${wrongNames.join('、')} 已记入错题本）`}
+            </div>
+            <div className="mt-2 text-sm text-gray-400">
+              {allPassed
+                ? `共 ${totalWords} 词、${batches.length} 批全部通过，本批次晋级下一轮复习`
+                : passed
+                  ? `还剩 ${batches.length - batchIdx - 1} 批，每批最多 ${QUIZ_SIZE} 词`
+                  : '不用等到明天，现在即可重测本批；若今天最终未全部通过，则回到第 1 轮'}
+            </div>
+            {allPassed ? (
+              <button className="mt-6 w-full rounded-lg bg-indigo-500 py-3 font-medium text-white hover:bg-indigo-600" onClick={() => onResult(true)}>
+                完成复习 ✓
+              </button>
+            ) : passed ? (
+              <button className="mt-6 w-full rounded-lg bg-indigo-500 py-3 font-medium text-white hover:bg-indigo-600" onClick={() => startBatch(batchIdx + 1, 1)}>
+                开始第 {batchIdx + 2} 批 →
+              </button>
+            ) : (
+              <div className="mt-6 space-y-2">
+                <button className="w-full rounded-lg bg-indigo-500 py-3 font-medium text-white hover:bg-indigo-600" onClick={() => startBatch(batchIdx, attempt + 1)}>
+                  立即重测第 {batchIdx + 1} 批（第 {attempt + 1} 次）
+                </button>
+                <button className="w-full rounded-lg border border-gray-200 py-2 text-sm text-gray-400 hover:text-gray-600 dark:border-gray-600" onClick={() => onResult(false)}>
+                  今天先到这，回到第 1 轮
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
