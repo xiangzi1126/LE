@@ -113,7 +113,7 @@ export function makeReviewItem(content: string, trans: string, dictId?: string, 
  */
 export function enqueueWords(
   items: ReviewItem[],
-  words: { name: string; trans?: string }[],
+  words: { name: string; trans?: string | string[] }[],
   dictId?: string,
   opts?: { group?: string; studyDate?: string },
 ): { next: ReviewItem[]; added: number } {
@@ -234,7 +234,7 @@ export function collapseWordItems(items: ReviewItem[]): { next: ReviewItem[]; ch
   }
   if (groups.size === 0) return { next: items, changed: 0 }
   const merged: ReviewItem[] = []
-  for (const arr of groups.values()) {
+  for (const arr of Array.from(groups.values())) {
     if (arr.length === 1) {
       merged.push(arr[0])
       continue

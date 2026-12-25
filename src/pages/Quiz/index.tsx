@@ -75,6 +75,7 @@ export default function QuizPage() {
   const [startTime, setStartTime] = useState(0)
   const [endTime, setEndTime] = useState(0)
   const [wrongDetail, setWrongDetail] = useState<Record<string, WrongEntry>>({})
+  const [graduatedWords, setGraduatedWords] = useState<string[]>([])
   const lastWrongWords = useMemo(() => Object.values(wrongDetail).map((e) => e.word), [wrongDetail])
   const [, setReviewItems] = useAtom(reviewItemsAtom)
   const [, setDailyRecords] = useAtom(dailyRecordsAtom)
@@ -85,6 +86,8 @@ export default function QuizPage() {
     D: { attempts: 0, firstCorrect: 0 },
   })
   const askedRef = useRef<Set<string>>(new Set())
+  /** 每个词的首答记录：考过哪些题型、首答错了几次——用于「四种题型全对 → 移出错题本」判定 */
+  const gradRef = useRef<Map<string, { types: Set<QuizType>; wrongs: number }>>(new Map())
 
   // 仅错题模式：加载本词库的错词
   useEffect(() => {
@@ -107,6 +110,7 @@ export default function QuizPage() {
 
   const resetRound = useCallback(() => {
     askedRef.current = new Set()
+    gradRef.current = new Map()
     setQIndex(0)
     setStats({ A: { attempts: 0, firstCorrect: 0 }, B: { attempts: 0, firstCorrect: 0 }, C: { attempts: 0, firstCorrect: 0 }, D: { attempts: 0, firstCorrect: 0 } })
     setStartTime(Date.now())
@@ -115,6 +119,7 @@ export default function QuizPage() {
     setInputValue('')
     setAnswered(null)
     setWrongDetail({})
+    setGraduatedWords([])
   }, [])
 
   const buildQuiz = useCallback((basePool: Word[], preferWords: Word[] = []): QItem[] => {
@@ -177,6 +182,11 @@ export default function QuizPage() {
     (q: QItem, correct: boolean) => {
       const first = markAttempt(q)
       setStats((s) => ({ ...s, [q.type]: { attempts: s[q.type].attempts + 1, firstCorrect: s[q.type].firstCorrect + (first && correct ? 1 : 0) } }))
+      // 记录首答结果（毕业判定用：错题词池中四题型全对 → 移出错题本）
+      const g = gradRef.current.get(q.word.name) ?? { types: new Set<QuizType>(), wrongs: 0 }
+      if (first) g.types.add(q.type)
+      if (!correct && first) g.wrongs++
+      gradRef.current.set(q.word.name, g)
       if (!correct) {
         saveWrongRecord(q.word)
         setWrongDetail((m) => {
@@ -211,6 +221,20 @@ export default function QuizPage() {
 
   const nextQuestion = useCallback(() => {
     if (qIndex + 1 >= queue.length) {
+      // 仅错题词池：四种题型全部首答正确的词 → 移出错题本（wrongCount 清零）
+      if (poolMode === 'error') {
+        const graduated = Array.from(gradRef.current.entries()).filter(([, g]) => g.types.size === ALL_TYPES.length && g.wrongs === 0).map(([name]) => name)
+        setGraduatedWords(graduated)
+        if (graduated.length > 0) {
+          void db.wordRecords
+            .where('wrongCount')
+            .above(0)
+            .and((r) => r.dict === currentDictId && graduated.includes(r.word))
+            .modify({ wrongCount: 0 })
+            .then(() => setErrorWords((prev) => new Set(Array.from(prev).filter((w) => !graduated.includes(w)))))
+            .catch((e) => console.error('移出错题本失败:', e))
+        }
+      }
       // 测验结束：错词自动进入记忆曲线复习队列 + 自动记一条每日记录
       const wrongs = Object.values(wrongDetail).map((e) => e.word)
       if (wrongs.length > 0) setReviewItems((items) => enqueueWords(items, wrongs, currentDictId).next)
@@ -355,6 +379,12 @@ export default function QuizPage() {
             总体首次正确率：
             <b className={totalAttempts && totalFirstCorrect / totalAttempts >= 0.8 ? 'text-green-600' : 'text-orange-500'}>{totalAttempts ? `${Math.round((totalFirstCorrect / totalAttempts) * 100)}%` : '—'}</b>
           </div>
+          {graduatedWords.length > 0 && (
+            <div className="mb-6 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-700 dark:bg-green-900/20 dark:text-green-300">
+              🎉 <b>已移出错题本</b>（四种题型全部一次答对，共 {graduatedWords.length} 词）：
+              <span className="font-mono">{graduatedWords.join('、')}</span>
+            </div>
+          )}
           {Object.keys(wrongDetail).length > 0 && (
             <div className="mb-6">
               <div className="mb-2 font-medium text-red-500">❌ 错词详情（共 {Object.keys(wrongDetail).length} 词 · 已自动加入记忆曲线复习队列，明天开始复习）</div>
