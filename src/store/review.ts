@@ -72,6 +72,25 @@ export const reviewItemsAtom = atomWithStorage<ReviewItem[]>('wbReviewItems', []
 export const dailyRecordsAtom = atomWithStorage<DailyRecord[]>('wbDailyRecords', [])
 export const planStagesAtom = atomWithStorage<PlanStage[]>('wbPlanStages', DEFAULT_PLAN_STAGES)
 
+/** 一次测验的成绩快照（用于每周复盘与长期趋势） */
+export interface QuizSummary {
+  id: string
+  /** YYYY-MM-DD */
+  date: string
+  dictId: string
+  dictName: string
+  /** 第N章 / 整本词库 / 仅错题 / 复习小测 */
+  source: string
+  stats: Record<'A' | 'B' | 'C' | 'D', { attempts: number; firstCorrect: number }>
+  /** 本次毕业（移出错题本）的词 */
+  graduated: string[]
+  /** 本次答错过的词 */
+  wrongWords: string[]
+  durationMs: number
+  createdAt: number
+}
+export const quizHistoryAtom = atomWithStorage<QuizSummary[]>('wbQuizHistory', [])
+
 /* ===== 日期工具 ===== */
 export function todayStr(): string {
   const d = new Date()

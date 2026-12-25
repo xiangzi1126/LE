@@ -12,14 +12,17 @@ import {
   collapseWordItems,
   dailyRecordsAtom,
   effectiveNodes,
+  quizHistoryAtom,
   REVIEW_INTERVALS,
   reviewItemsAtom,
   todayStr,
   uid,
   type DailyRecord,
+  type QuizSummary,
   type RecordCategory,
   type ReviewItem,
 } from '@/store/review'
+import ReviewQuizModal from './ReviewQuizModal'
 
 const CATEGORIES: RecordCategory[] = ['单词', '听力', '口语', '技术日记', '测验', '其他']
 const STAGE_LABEL = ['新词', '第1轮', '第2轮', '第3轮', '第4轮', '第5轮']
@@ -42,6 +45,13 @@ export default function TodayPage() {
   const [recChapter, setRecChapter] = useState(currentChapter)
   const [showAllReviews, setShowAllReviews] = useState(false)
   const [showQueueList, setShowQueueList] = useState(false)
+  /* 复习小测弹窗目标 */
+  const [quizTarget, setQuizTarget] = useState<ReviewItem | null>(null)
+  const quizHistory = useAtomValue(quizHistoryAtom)
+  /* 备份提醒：记录最近一次导出时间 */
+  const [lastBackupAt, setLastBackupAt] = useState<number>(() => Number(localStorage.getItem('wbLastBackupAt') ?? 0))
+  const backupDays = lastBackupAt ? Math.floor((Date.now() - lastBackupAt) / 86400000) : null
+  const needBackup = (backupDays !== null && backupDays >= 7) || (backupDays === null && (dailyRecords.length > 0 || reviewItems.length > 0))
 
   /* 日历状态：calMonth 为当前显示月份（0 起始月），selectedDate 为选中日期 */
   const [calMonth, setCalMonth] = useState(() => {
@@ -151,6 +161,13 @@ export default function TodayPage() {
 
   const deleteReview = (id: string) => setReviewItems((items) => items.filter((i) => i.id !== id))
 
+  /* 小测结果：全部答对 → 晋级；有错 → 回第 1 轮 */
+  const handleQuizResult = (passed: boolean) => {
+    if (!quizTarget) return
+    markReview(quizTarget.id, passed)
+    setQuizTarget(null)
+  }
+
   /* 从复习项一键进入对应辞书章节的测验（Quiz 页默认词池=当前章节） */
   const quizReviewItem = (item: ReviewItem, chapter: number) => {
     if (!item.dictId) return
@@ -246,6 +263,9 @@ export default function TodayPage() {
     a.download = `study-backup-${today}.json`
     a.click()
     URL.revokeObjectURL(url)
+    const now = Date.now()
+    localStorage.setItem('wbLastBackupAt', String(now))
+    setLastBackupAt(now)
   }
 
   const importBackup = (file: File) => {
@@ -308,6 +328,17 @@ export default function TodayPage() {
         <StatCard label="复习队列" value={`${reviewItems.length} 项`} onClick={() => setShowQueueList((v) => !v)} active={showQueueList} />
       </div>
 
+      {/* 备份提醒 */}
+      {needBackup && (
+        <button
+          className="mb-6 flex w-full items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm text-amber-700 transition hover:border-amber-400 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+          onClick={exportBackup}
+        >
+          <span>💾 {backupDays === null ? '还没有导出过备份' : `已经 ${backupDays} 天没有备份了`}——学习数据只存在浏览器里，清缓存会丢，建议立即导出</span>
+          <span className="shrink-0 font-medium">⬇ 立即备份</span>
+        </button>
+      )}
+
       {/* 复习队列全量列表（点统计卡展开/收起） */}
       {showQueueList && (
         <Card title={`🗂 复习队列 · 全部 ${reviewItems.length} 项（按下次复习日期排序）`}>
@@ -315,7 +346,7 @@ export default function TodayPage() {
           {[...reviewItems]
             .sort((a, b) => (a.nextDate < b.nextDate ? -1 : a.nextDate > b.nextDate ? 1 : 0))
             .map((item) => (
-              <ReviewRow key={item.id} item={item} actionable={item.nextDate <= today} onMark={markReview} onDelete={deleteReview} onQuiz={quizReviewItem} />
+              <ReviewRow key={item.id} item={item} actionable={item.nextDate <= today} onMark={markReview} onDelete={deleteReview} onQuiz={quizReviewItem} onMiniQuiz={setQuizTarget} />
             ))}
           {reviewItems.length > 0 && <div className="mt-2 text-xs text-gray-400">到期项可直接点「记住了 / 忘了」；未来的项点击行可展开详情提前查看，到期后才能标记</div>}
         </Card>
@@ -384,7 +415,7 @@ export default function TodayPage() {
       <Card title={`🧠 今日复习 · ${dueItems.length} 项到期`}>
         {dueItems.length === 0 && <div className="py-4 text-center text-sm text-gray-400">今天没有到期的复习项 ✅</div>}
         {dueItems.slice(0, showAllReviews ? undefined : 10).map((item) => (
-          <ReviewRow key={item.id} item={item} actionable={item.nextDate <= today} onMark={markReview} onDelete={deleteReview} onQuiz={quizReviewItem} />
+          <ReviewRow key={item.id} item={item} actionable={item.nextDate <= today} onMark={markReview} onDelete={deleteReview} onQuiz={quizReviewItem} onMiniQuiz={setQuizTarget} />
         ))}
         {dueItems.length > 10 && (
           <button className="mt-2 text-sm text-indigo-500 hover:underline" onClick={() => setShowAllReviews((v) => !v)}>
@@ -460,10 +491,13 @@ export default function TodayPage() {
           {selectedReviewItems.map((item) => {
             const nodes = effectiveNodes(item, today)
             const actionable = item.nextDate <= today && nodes[item.stage] === selectedDate
-            return <ReviewRow key={item.id} item={item} actionable={actionable} onMark={markReview} onDelete={deleteReview} onQuiz={quizReviewItem} />
+            return <ReviewRow key={item.id} item={item} actionable={actionable} onMark={markReview} onDelete={deleteReview} onQuiz={quizReviewItem} onMiniQuiz={setQuizTarget} />
           })}
         </div>
       </Card>
+
+      {/* 每周复盘 */}
+      <WeeklyReview quizHistory={quizHistory} dailyRecords={dailyRecords} reviewItems={reviewItems} />
 
       {/* 学习记录 */}
       <Card title="✏️ 学习记录">
@@ -564,6 +598,9 @@ export default function TodayPage() {
           </div>
         ))}
       </Card>
+
+      {/* 复习小测弹窗 */}
+      {quizTarget && <ReviewQuizModal item={quizTarget} onClose={() => setQuizTarget(null)} onResult={handleQuizResult} />}
     </div>
   )
 }
@@ -606,6 +643,7 @@ function ReviewRow({
   onMark,
   onDelete,
   onQuiz,
+  onMiniQuiz,
 }: {
   item: ReviewItem
   /** 是否可以点记住了/忘了（到期且当前查看的就是它的应复习日） */
@@ -613,6 +651,7 @@ function ReviewRow({
   onMark: (id: string, ok: boolean) => void
   onDelete: (id: string) => void
   onQuiz: (item: ReviewItem, chapter: number) => void
+  onMiniQuiz: (item: ReviewItem) => void
 }) {
   const [open, setOpen] = useState(false)
   const nodes = effectiveNodes(item, todayStr())
@@ -636,27 +675,39 @@ function ReviewRow({
             {item.trans} · {STAGE_LABEL[Math.min(item.stage, 5)]}复习 · 学习 {item.studyDate ?? '—'} · 下次 {item.nextDate}
           </div>
         </div>
+        {actionable && item.dictId && (
+          <button
+            className="shrink-0 rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-600"
+            title="抽词小测，全部答对才算复习通过"
+            onClick={(e) => {
+              e.stopPropagation()
+              onMiniQuiz(item)
+            }}
+          >
+            🧪 小测复习
+          </button>
+        )}
+        {actionable && !item.dictId && (
+          <button
+            className="shrink-0 rounded-lg bg-green-500 px-3 py-1.5 text-xs text-white hover:bg-green-600"
+            onClick={(e) => {
+              e.stopPropagation()
+              onMark(item.id, true)
+            }}
+          >
+            ✓ 记住了
+          </button>
+        )}
         {actionable && (
-          <>
-            <button
-              className="shrink-0 rounded-lg bg-green-500 px-3 py-1.5 text-xs text-white hover:bg-green-600"
-              onClick={(e) => {
-                e.stopPropagation()
-                onMark(item.id, true)
-              }}
-            >
-              ✓ 记住了
-            </button>
-            <button
-              className="shrink-0 rounded-lg bg-orange-500 px-3 py-1.5 text-xs text-white hover:bg-orange-600"
-              onClick={(e) => {
-                e.stopPropagation()
-                onMark(item.id, false)
-              }}
-            >
-              ↺ 忘了
-            </button>
-          </>
+          <button
+            className="shrink-0 rounded-lg bg-orange-500 px-3 py-1.5 text-xs text-white hover:bg-orange-600"
+            onClick={(e) => {
+              e.stopPropagation()
+              onMark(item.id, false)
+            }}
+          >
+            ↺ 忘了
+          </button>
         )}
         <button
           className="shrink-0 text-gray-300 hover:text-red-400"
@@ -705,5 +756,86 @@ function ReviewRow({
         </div>
       )}
     </div>
+  )
+}
+
+/** 每周复盘卡：本周（周一起）学习量柱状图、测验题型正确率、毕业错词、复习完成情况 */
+function WeeklyReview({ quizHistory, dailyRecords, reviewItems }: { quizHistory: QuizSummary[]; dailyRecords: DailyRecord[]; reviewItems: ReviewItem[] }) {
+  const today = todayStr()
+  const weekDates = useMemo(() => {
+    const dow = (new Date().getDay() + 6) % 7 // 周一=0
+    const monday = addDaysStr(today, -dow)
+    return Array.from({ length: 7 }, (_, i) => addDaysStr(monday, i))
+  }, [today])
+  const weekSet = useMemo(() => new Set(weekDates), [weekDates])
+
+  const weekQuizzes = quizHistory.filter((q) => weekSet.has(q.date))
+  const weekRecords = dailyRecords.filter((r) => weekSet.has(r.date))
+  const graduatedCount = weekQuizzes.reduce((n, q) => n + q.graduated.length, 0)
+  const reviewLogs = reviewItems.flatMap((i) => i.history ?? []).filter((h) => weekSet.has(h.date))
+  const reviewOk = reviewLogs.filter((h) => h.ok).length
+
+  const TYPE_NAMES: Record<string, string> = { A: '看词选义', B: '听音选义', C: '看义选词', D: '听音拼词' }
+  const typeAgg = (['A', 'B', 'C', 'D'] as const).map((t) => {
+    const attempts = weekQuizzes.reduce((n, q) => n + (q.stats?.[t]?.attempts ?? 0), 0)
+    const firstCorrect = weekQuizzes.reduce((n, q) => n + (q.stats?.[t]?.firstCorrect ?? 0), 0)
+    return { t, attempts, firstCorrect }
+  })
+
+  const perDay = weekDates.map((d) => ({ date: d, words: weekRecords.filter((r) => r.date === d).reduce((n, r) => n + (r.count || 0), 0) }))
+  const maxWords = Math.max(1, ...perDay.map((p) => p.words))
+  const totalWords = perDay.reduce((n, p) => n + p.words, 0)
+
+  return (
+    <Card title={`📊 本周复盘 · ${weekDates[0].slice(5)} ~ ${weekDates[6].slice(5)}`}>
+      <div className="mb-4 grid grid-cols-4 gap-3 text-center text-sm">
+        <div>
+          <div className="text-lg font-bold text-indigo-500">{totalWords}</div>
+          <div className="text-xs text-gray-400">本周学习量（词/次）</div>
+        </div>
+        <div>
+          <div className="text-lg font-bold text-indigo-500">{weekQuizzes.length}</div>
+          <div className="text-xs text-gray-400">测验次数</div>
+        </div>
+        <div>
+          <div className="text-lg font-bold text-green-500">{graduatedCount}</div>
+          <div className="text-xs text-gray-400">毕业错词</div>
+        </div>
+        <div>
+          <div className="text-lg font-bold text-indigo-500">{reviewLogs.length ? `${Math.round((reviewOk / reviewLogs.length) * 100)}%` : '—'}</div>
+          <div className="text-xs text-gray-400">复习通过率（{reviewLogs.length} 次）</div>
+        </div>
+      </div>
+
+      {/* 每日学习量柱状图 */}
+      <div className="mb-4 flex h-24 items-end gap-2">
+        {perDay.map((p, i) => (
+          <div key={p.date} className="flex flex-1 flex-col items-center gap-1">
+            <div className="text-[10px] text-gray-400">{p.words || ''}</div>
+            <div
+              className={`w-full max-w-[36px] rounded-t ${p.date === today ? 'bg-orange-400' : 'bg-indigo-300 dark:bg-indigo-600'}`}
+              style={{ height: `${Math.max(p.words > 0 ? 6 : 2, (p.words / maxWords) * 64)}px` }}
+              title={`${p.date}：${p.words}`}
+            />
+            <div className={`text-[10px] ${p.date === today ? 'font-bold text-orange-500' : 'text-gray-400'}`}>{['一', '二', '三', '四', '五', '六', '日'][i]}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* 各题型首次正确率 */}
+      <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        {typeAgg.map(({ t, attempts, firstCorrect }) => {
+          const rate = attempts ? Math.round((firstCorrect / attempts) * 100) : null
+          return (
+            <div key={t} className="rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-700/50">
+              <div className="text-xs text-gray-400">{TYPE_NAMES[t]}</div>
+              <div className={`font-bold ${rate === null ? 'text-gray-300' : rate >= 80 ? 'text-green-500' : 'text-orange-500'}`}>{rate === null ? '本周未测' : `${rate}%`}</div>
+              <div className="text-[10px] text-gray-400">{attempts ? `${firstCorrect}/${attempts} 首答正确` : ''}</div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-3 text-xs text-gray-400">低于 80% 的题型是本周薄弱象限，建议下周对应章节重测；毕业错词 = 错题本测验中四题型全对移出的词</div>
+    </Card>
   )
 }

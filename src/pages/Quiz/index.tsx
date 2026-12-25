@@ -1,7 +1,7 @@
 import { db } from '@/utils/db'
 import { WordRecord } from '@/utils/db/record'
 import { currentChapterAtom, currentDictIdAtom, currentDictInfoAtom } from '@/store'
-import { dailyRecordsAtom, enqueueWords, reviewItemsAtom, todayStr, uid } from '@/store/review'
+import { dailyRecordsAtom, enqueueWords, quizHistoryAtom, reviewItemsAtom, todayStr, uid } from '@/store/review'
 import { useWordList } from '@/pages/Typing/hooks/useWordList'
 import { wordListFetcher } from '@/utils/wordListFetcher'
 import usePronunciationSound from '@/hooks/usePronunciation'
@@ -14,11 +14,11 @@ import { useNavigate } from 'react-router-dom'
 import { useAtom, useAtomValue } from 'jotai'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-type QuizType = 'A' | 'B' | 'C' | 'D'
+export type QuizType = 'A' | 'B' | 'C' | 'D'
 type PoolMode = 'chapter' | 'book' | 'error'
 type Phase = 'setup' | 'running' | 'summary'
 
-interface QItem {
+export interface QItem {
   word: Word
   type: QuizType
 }
@@ -79,6 +79,7 @@ export default function QuizPage() {
   const lastWrongWords = useMemo(() => Object.values(wrongDetail).map((e) => e.word), [wrongDetail])
   const [, setReviewItems] = useAtom(reviewItemsAtom)
   const [, setDailyRecords] = useAtom(dailyRecordsAtom)
+  const [, setQuizHistory] = useAtom(quizHistoryAtom)
   const [stats, setStats] = useState<Record<QuizType, TypeStat>>({
     A: { attempts: 0, firstCorrect: 0 },
     B: { attempts: 0, firstCorrect: 0 },
@@ -107,6 +108,9 @@ export default function QuizPage() {
     if (poolMode === 'book') return book
     return book.filter((w) => errorWords.has(w.name))
   }, [poolMode, chapterWords, bookWords, errorWords])
+
+  /** 干扰项词池：优先用整本词库（避免反复刷同一章记住选项），不足时回退到当前词池 */
+  const optionsPool: Word[] = useMemo(() => (bookWords && bookWords.length >= 4 ? bookWords : pool), [bookWords, pool])
 
   const resetRound = useCallback(() => {
     askedRef.current = new Set()
@@ -222,18 +226,16 @@ export default function QuizPage() {
   const nextQuestion = useCallback(() => {
     if (qIndex + 1 >= queue.length) {
       // 仅错题词池：四种题型全部首答正确的词 → 移出错题本（wrongCount 清零）
-      if (poolMode === 'error') {
-        const graduated = Array.from(gradRef.current.entries()).filter(([, g]) => g.types.size === ALL_TYPES.length && g.wrongs === 0).map(([name]) => name)
-        setGraduatedWords(graduated)
-        if (graduated.length > 0) {
-          void db.wordRecords
-            .where('wrongCount')
-            .above(0)
-            .and((r) => r.dict === currentDictId && graduated.includes(r.word))
-            .modify({ wrongCount: 0 })
-            .then(() => setErrorWords((prev) => new Set(Array.from(prev).filter((w) => !graduated.includes(w)))))
-            .catch((e) => console.error('移出错题本失败:', e))
-        }
+      const graduated = poolMode === 'error' ? Array.from(gradRef.current.entries()).filter(([, g]) => g.types.size === ALL_TYPES.length && g.wrongs === 0).map(([name]) => name) : []
+      setGraduatedWords(graduated)
+      if (graduated.length > 0) {
+        void db.wordRecords
+          .where('wrongCount')
+          .above(0)
+          .and((r) => r.dict === currentDictId && graduated.includes(r.word))
+          .modify({ wrongCount: 0 })
+          .then(() => setErrorWords((prev) => new Set(Array.from(prev).filter((w) => !graduated.includes(w)))))
+          .catch((e) => console.error('移出错题本失败:', e))
       }
       // 测验结束：错词自动进入记忆曲线复习队列 + 自动记一条每日记录
       const wrongs = Object.values(wrongDetail).map((e) => e.word)
@@ -251,6 +253,22 @@ export default function QuizPage() {
           source: 'auto' as const,
         },
       ])
+      // 成绩快照持久化（每周复盘/长期趋势用）
+      setQuizHistory((h) => [
+        ...h,
+        {
+          id: uid(),
+          date: todayStr(),
+          dictId: currentDictId,
+          dictName: currentDictInfo.name,
+          source,
+          stats,
+          graduated,
+          wrongWords: wrongs.map((w) => w.name),
+          durationMs: Date.now() - startTime,
+          createdAt: Date.now(),
+        },
+      ])
       setEndTime(Date.now())
       setPhase('summary')
       return
@@ -259,7 +277,20 @@ export default function QuizPage() {
     setSelectedName(null)
     setInputValue('')
     setAnswered(null)
-  }, [qIndex, queue.length, wrongDetail, totalAttempts, currentDictId, currentDictInfo.name, poolMode, currentChapter, setReviewItems, setDailyRecords])
+  }, [qIndex, queue.length, wrongDetail, totalAttempts, currentDictId, currentDictInfo.name, poolMode, currentChapter, stats, startTime, setReviewItems, setDailyRecords, setQuizHistory])
+
+  /* 键盘快捷键：作答后 Enter 进入下一题 */
+  useEffect(() => {
+    if (phase !== 'running' || answered === null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        nextQuestion()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phase, answered, nextQuestion])
 
   return (
     <div className="mx-auto mt-14 w-[min(92vw,720px)] pb-20">
@@ -303,6 +334,7 @@ export default function QuizPage() {
               第 {qIndex + 1} / {queue.length} 题（累计作答 {totalAttempts} 次）
             </span>
             <span className="rounded bg-indigo-100 px-2 py-0.5 text-indigo-500 dark:bg-indigo-900">{TYPE_LABEL[current.type]}</span>
+            <span className="hidden text-xs text-gray-300 sm:inline">快捷键：1~4 选择 · 作答后 Enter 下一题</span>
           </div>
           <div className="mb-6 h-1.5 w-full rounded bg-gray-200 dark:bg-gray-700">
             <div className="h-full rounded bg-indigo-500 transition-all" style={{ width: `${(qIndex / queue.length) * 100}%` }} />
@@ -310,7 +342,7 @@ export default function QuizPage() {
           <QuizQuestion
             key={qIndex}
             q={current}
-            pool={pool}
+            pool={optionsPool}
             selectedName={selectedName}
             answered={answered}
             inputValue={inputValue}
@@ -433,8 +465,8 @@ export default function QuizPage() {
   )
 }
 
-/* ====== 单道题渲染 ====== */
-function QuizQuestion({
+/* ====== 单道题渲染（导出供复习小测复用） ====== */
+export function QuizQuestion({
   q,
   pool,
   selectedName,
@@ -470,6 +502,20 @@ function QuizQuestion({
 
   const meaningText = (w: Word) => (Array.isArray(w.trans) ? w.trans.slice(0, 2).join('；') : String(w.trans ?? ''))
   const options = useMemo(() => buildOptions(q, pool), [q, pool])
+
+  /* 键盘快捷键：1~4 直接选择选项（选择题、未作答时） */
+  useEffect(() => {
+    if (q.type === 'D' || answered !== null) return
+    const onKey = (e: KeyboardEvent) => {
+      const idx = ['1', '2', '3', '4'].indexOf(e.key)
+      if (idx >= 0 && options[idx]) {
+        e.preventDefault()
+        onChoice(options[idx])
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [q.type, answered, options, onChoice])
 
   const optionCls = (w: Word) => {
     const isAnswer = w.name === q.word.name

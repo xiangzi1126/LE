@@ -5,7 +5,7 @@ import { romajiToHiragana } from '@/utils/kana'
 import noop from '@/utils/noop'
 import type { Howl } from 'howler'
 import { useAtomValue } from 'jotai'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSound from 'use-sound'
 import type { HookOptions } from 'use-sound/dist/types'
 
@@ -61,6 +61,9 @@ export function generateWordSoundSrc(word: string, pronunciation: Exclude<Pronun
   }
 }
 
+/** 离线兜底：浏览器自带语音合成（Web Speech API），有道发音不可用/断网时降级 */
+const TTS_LANG: Record<string, string> = { uk: 'en-GB', us: 'en-US', zh: 'zh-CN', ja: 'ja-JP', romaji: 'ja-JP', de: 'de-DE', id: 'id-ID' }
+
 export default function usePronunciationSound(word: string, isLoop?: boolean) {
   const pronunciationConfig = useAtomValue(pronunciationConfigAtom)
   const loop = useMemo(() => (typeof isLoop === 'boolean' ? isLoop : pronunciationConfig.isLoop), [isLoop, pronunciationConfig.isLoop])
@@ -73,6 +76,45 @@ export default function usePronunciationSound(word: string, isLoop?: boolean) {
     volume: pronunciationConfig.volume,
     rate: pronunciationConfig.rate,
   } as HookOptions)
+
+  const speakFallback = useCallback(() => {
+    try {
+      if (!('speechSynthesis' in window)) return
+      const text = spokenWord(word.split('/')[0])
+      if (!text) return
+      window.speechSynthesis.cancel()
+      const u = new SpeechSynthesisUtterance(text)
+      u.lang = TTS_LANG[pronunciationConfig.type as string] ?? 'en-US'
+      u.volume = Math.min(1, Math.max(0, pronunciationConfig.volume))
+      u.rate = pronunciationConfig.rate
+      u.onstart = () => setIsPlaying(true)
+      u.onend = () => setIsPlaying(false)
+      u.onerror = () => setIsPlaying(false)
+      window.speechSynthesis.speak(u)
+    } catch {
+      // 忽略：无任何发音能力时静默
+    }
+  }, [word, pronunciationConfig])
+
+  const fallbackRef = useRef(speakFallback)
+  useEffect(() => {
+    fallbackRef.current = speakFallback
+  }, [speakFallback])
+
+  /** 离线或有道地址为空时直接用 TTS，否则走在线音频 */
+  const playWithFallback = useCallback(() => {
+    const online = typeof navigator === 'undefined' ? true : navigator.onLine
+    if (!online || generateWordSoundSrc(word, pronunciationConfig.type) === '') {
+      fallbackRef.current()
+      return
+    }
+    play()
+  }, [word, pronunciationConfig.type, play])
+
+  const stopAll = useCallback(() => {
+    stop()
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+  }, [stop])
 
   useEffect(() => {
     if (!sound) return
@@ -87,7 +129,12 @@ export default function usePronunciationSound(word: string, isLoop?: boolean) {
     unListens.push(addHowlListener(sound, 'play', () => setIsPlaying(true)))
     unListens.push(addHowlListener(sound, 'end', () => setIsPlaying(false)))
     unListens.push(addHowlListener(sound, 'pause', () => setIsPlaying(false)))
-    unListens.push(addHowlListener(sound, 'playerror', () => setIsPlaying(false)))
+    unListens.push(
+      addHowlListener(sound, 'playerror', () => {
+        setIsPlaying(false)
+        fallbackRef.current() // 在线音频加载失败 → 离线 TTS 兜底
+      }),
+    )
 
     return () => {
       setIsPlaying(false)
@@ -96,7 +143,7 @@ export default function usePronunciationSound(word: string, isLoop?: boolean) {
     }
   }, [sound])
 
-  return { play, stop, isPlaying }
+  return { play: playWithFallback, stop: stopAll, isPlaying }
 }
 
 export function usePrefetchPronunciationSound(word: string | undefined) {
