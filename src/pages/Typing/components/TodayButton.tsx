@@ -8,8 +8,8 @@ export default function TodayButton() {
     <button
       className="flex h-7 w-7 items-center justify-center text-lg text-indigo-500 focus:outline-none"
       type="button"
-      title="今日计划"
-      aria-label="今日计划"
+      title="学习主页"
+      aria-label="学习主页"
       onClick={() => navigate('/')}
     >
       <IconHome className="h-5 w-5" />

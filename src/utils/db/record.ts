@@ -45,6 +45,33 @@ export class WordRecord implements IWordRecord {
   }
 }
 
+/** 学会的单词本中的一条：word 为小写单词（主键，天然去重） */
+export interface ILearnedWord {
+  word: string
+  dictId: string
+  trans: string
+  /** YYYY-MM-DD，学会（最后一次通过）的日期 */
+  learnedDate: string
+  learnedAt: number
+}
+
+/** 一次测验的记录：四种题型全部一次答对的词进入 passed，答错过的词进入 wrong */
+export interface IQuizRecord {
+  id?: number
+  /** YYYY-MM-DD */
+  date: string
+  dictId: string
+  dictName: string
+  /** 第N章 / 整本词库 / 仅错题 */
+  source: string
+  passed: string[]
+  wrong: string[]
+  /** 累计作答次数 */
+  attempts: number
+  durationMs: number
+  createdAt: number
+}
+
 export interface IChapterRecord {
   // 正常章节为 dictKey, 其他功能则为对应的类型
   dict: string

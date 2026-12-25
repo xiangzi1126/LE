@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAtom } from 'jotai'
 import { CHAPTER_LENGTH } from '@/constants'
 import { idDictionaryMap } from '@/resources/dictionary'
-import { db } from '@/utils/db'
-import { WordRecord } from '@/utils/db/record'
+import { markWrongWord } from '@/utils/db/wordbook'
 import { wordListFetcher } from '@/utils/wordListFetcher'
 import type { Word } from '@/typings'
 import { QuizQuestion, type QItem, type QuizType } from '@/pages/Quiz'
@@ -121,11 +120,7 @@ export default function ReviewQuizModal({ item, onClose, onResult }: { item: Rev
       hadFailureRef.current = true
       setWrongCount((c) => c + 1)
       setWrongNames((n) => (n.includes(current.word.name) ? n : [...n, current.word.name]))
-      try {
-        void db.wordRecords.add(new WordRecord(current.word.name, item.dictId ?? '', item.chapter ?? 0, [], 1, {}))
-      } catch (e) {
-        console.error(e)
-      }
+      void markWrongWord(current.word.name, item.dictId ?? '', item.chapter ?? 0).catch((e) => console.error('写入错题本失败:', e))
     }
   }
 

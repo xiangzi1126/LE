@@ -50,6 +50,8 @@ export interface DailyRecord {
   /** 类别=单词时可选：关联的辞书 id 与章节号（0 起），复习项可一键测验该章 */
   dictId?: string
   chapter?: number
+  /** 测验记录：本次测验涉及的单词（去重），用于按不同单词统计学习量 */
+  wordNames?: string[]
 }
 
 export interface PlanStage {

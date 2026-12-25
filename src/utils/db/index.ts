@@ -1,4 +1,4 @@
-import type { IChapterRecord, IReviewRecord, IRevisionDictRecord, IWordRecord, LetterMistakes } from './record'
+import type { IChapterRecord, ILearnedWord, IQuizRecord, IReviewRecord, IRevisionDictRecord, IWordRecord, LetterMistakes } from './record'
 import { ChapterRecord, ReviewRecord, WordRecord } from './record'
 import { TypingContext, TypingStateActionType } from '@/pages/Typing/store'
 import type { TypingState } from '@/pages/Typing/store/type'
@@ -16,6 +16,11 @@ class RecordDB extends Dexie {
   revisionDictRecords!: Table<IRevisionDictRecord, number>
   revisionWordRecords!: Table<IWordRecord, number>
 
+  /** 学会的单词本：测验中四种题型全部一次答对的词，按单词去重（主键 = 小写单词） */
+  learnedWords!: Table<ILearnedWord, string>
+  /** 每次测验的记录（通过 / 答错的单词清单） */
+  quizRecords!: Table<IQuizRecord, number>
+
   constructor() {
     super('RecordDB')
     this.version(1).stores({
@@ -30,6 +35,10 @@ class RecordDB extends Dexie {
       wordRecords: '++id,word,timeStamp,dict,chapter,wrongCount,[dict+chapter]',
       chapterRecords: '++id,timeStamp,dict,chapter,time,[dict+chapter]',
       reviewRecords: '++id,dict,createTime,isFinished',
+    })
+    this.version(4).stores({
+      learnedWords: 'word,dictId,learnedDate',
+      quizRecords: '++id,createdAt,date,dictId',
     })
   }
 }

@@ -1,5 +1,5 @@
 import { db } from '@/utils/db'
-import { WordRecord } from '@/utils/db/record'
+import { markWrongWord, saveQuizResult } from '@/utils/db/wordbook'
 import { currentChapterAtom, currentDictIdAtom, currentDictInfoAtom } from '@/store'
 import { dailyRecordsAtom, enqueueWords, quizHistoryAtom, reviewItemsAtom, todayStr, uid } from '@/store/review'
 import { useWordList } from '@/pages/Typing/hooks/useWordList'
@@ -163,13 +163,10 @@ export default function QuizPage() {
 
   const current: QItem | undefined = queue[qIndex]
 
+  /** 答错的词写入错题本（同一词只存一行、错误次数累加），并从「学会的单词本」移除 */
   const saveWrongRecord = useCallback(
     (word: Word) => {
-      try {
-        void db.wordRecords.add(new WordRecord(word.name, currentDictId, currentChapter, [], 1, {}))
-      } catch (e) {
-        console.error(e)
-      }
+      markWrongWord(word.name, currentDictId, currentChapter).catch((e) => console.error('写入错题本失败:', e))
     },
     [currentDictId, currentChapter],
   )
@@ -225,22 +222,19 @@ export default function QuizPage() {
 
   const nextQuestion = useCallback(() => {
     if (qIndex + 1 >= queue.length) {
-      // 仅错题词池：四种题型全部首答正确的词 → 移出错题本（wrongCount 清零）
-      const graduated = poolMode === 'error' ? Array.from(gradRef.current.entries()).filter(([, g]) => g.types.size === ALL_TYPES.length && g.wrongs === 0).map(([name]) => name) : []
-      setGraduatedWords(graduated)
-      if (graduated.length > 0) {
-        void db.wordRecords
-          .where('wrongCount')
-          .above(0)
-          .and((r) => r.dict === currentDictId && graduated.includes(r.word))
-          .modify({ wrongCount: 0 })
-          .then(() => setErrorWords((prev) => new Set(Array.from(prev).filter((w) => !graduated.includes(w)))))
-          .catch((e) => console.error('移出错题本失败:', e))
-      }
-      // 测验结束：错词自动进入记忆曲线复习队列 + 自动记一条每日记录
+      // 四种题型全部一次答对的词 → 加入「学会的单词本」并移出错题本；其余答错过的词留在错题本
+      const passedNames = new Set(Array.from(gradRef.current.entries()).filter(([, g]) => g.types.size === ALL_TYPES.length && g.wrongs === 0).map(([name]) => name))
+      const graduated = Array.from(passedNames)
       const wrongs = Object.values(wrongDetail).map((e) => e.word)
-      if (wrongs.length > 0) setReviewItems((items) => enqueueWords(items, wrongs, currentDictId).next)
+      const passedWords = Array.from(new Map(queue.filter((q) => passedNames.has(q.word.name)).map((q) => [q.word.name, q.word])).values())
+      setGraduatedWords(graduated)
+      if (graduated.length > 0) setErrorWords((prev) => new Set(Array.from(prev).filter((w) => !passedNames.has(w))))
       const source = poolMode === 'chapter' ? `第${currentChapter + 1}章` : poolMode === 'book' ? '整本词库' : '仅错题'
+      const durationMs = Date.now() - startTime
+      // 本地保存：学会的单词本、错题本、每次测验记录
+      saveQuizResult({ dictId: currentDictId, dictName: currentDictInfo.name, source, passed: passedWords, wrong: wrongs, attempts: totalAttempts, durationMs }).catch((e) => console.error('保存测验结果失败:', e))
+      // 测验结束：错词自动进入记忆曲线复习队列 + 自动记一条每日记录
+      if (wrongs.length > 0) setReviewItems((items) => enqueueWords(items, wrongs, currentDictId).next)
       setDailyRecords((rs) => [
         ...rs,
         {
@@ -249,6 +243,7 @@ export default function QuizPage() {
           category: '测验',
           content: `${currentDictInfo.name} · ${source}`,
           count: totalAttempts,
+          wordNames: Array.from(new Set(queue.map((q) => q.word.name))),
           createdAt: Date.now(),
           source: 'auto' as const,
         },
@@ -265,7 +260,7 @@ export default function QuizPage() {
           stats,
           graduated,
           wrongWords: wrongs.map((w) => w.name),
-          durationMs: Date.now() - startTime,
+          durationMs,
           createdAt: Date.now(),
         },
       ])
@@ -319,7 +314,7 @@ export default function QuizPage() {
             </label>
           ))}
           <div className="mt-4 text-sm leading-6 text-gray-500">
-            规则：取 {QUIZ_WORD_COUNT} 个词（错词优先），每个词四种题型各考一遍，共 {QUIZ_WORD_COUNT * 4} 题乱序出题（看词选义 / 听音选义 / 看义选词 / 听音拼词）；干扰项优先取同首字母单词；答错的题会重新排回队列，本轮内必须再做对一遍；答错自动记入错题本。
+            规则：取 {QUIZ_WORD_COUNT} 个词（错词优先），每个词四种题型各考一遍，共 {QUIZ_WORD_COUNT * 4} 题乱序出题（看词选义 / 听音选义 / 看义选词 / 听音拼词）；干扰项优先取同首字母单词；答错的题会重新排回队列，本轮内必须再做对一遍。<b>四种题型全部一次答对</b>的词加入「学会的单词本」，答错过的词记入错题本；每次测验都会保存到本地测验记录。
           </div>
           <button className="mt-5 w-full rounded-lg bg-indigo-500 py-3 font-medium text-white transition hover:bg-indigo-600" onClick={startQuiz}>
             开始测验
@@ -411,9 +406,12 @@ export default function QuizPage() {
             总体首次正确率：
             <b className={totalAttempts && totalFirstCorrect / totalAttempts >= 0.8 ? 'text-green-600' : 'text-orange-500'}>{totalAttempts ? `${Math.round((totalFirstCorrect / totalAttempts) * 100)}%` : '—'}</b>
           </div>
-          {graduatedWords.length > 0 && (
+          <div className="mb-6 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-700/40 dark:text-gray-300">
+          本次结果已保存到本地：<b className="text-green-600">{graduatedWords.length} 词</b>加入学会的单词本，<b className="text-red-500">{lastWrongWords.length} 词</b>留在错题本。可在「新学 → 单词本与测验记录」里查看。
+        </div>
+        {graduatedWords.length > 0 && (
             <div className="mb-6 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-700 dark:bg-green-900/20 dark:text-green-300">
-              🎉 <b>已移出错题本</b>（四种题型全部一次答对，共 {graduatedWords.length} 词）：
+              🎉 <b>已加入学会的单词本</b>（四种题型全部一次答对，共 {graduatedWords.length} 词，已同时移出错题本）：
               <span className="font-mono">{graduatedWords.join('、')}</span>
             </div>
           )}

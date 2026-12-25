@@ -19,6 +19,8 @@ const AnalysisPage = lazy(() => import('./pages/Analysis'))
 const GalleryPage = lazy(() => import('./pages/Gallery-N'))
 const QuizPage = lazy(() => import('./pages/Quiz'))
 const TodayPage = lazy(() => import('./pages/Today'))
+const ReviewPage = lazy(() => import('./pages/Today/ReviewPage'))
+const LearnPage = lazy(() => import('./pages/Today/LearnPage'))
 
 if (process.env.NODE_ENV === 'production') {
   // for prod
@@ -57,6 +59,8 @@ function Root() {
             ) : (
               <>
                 <Route index element={<TodayPage />} />
+                <Route path="/review" element={<ReviewPage />} />
+                <Route path="/learn" element={<LearnPage />} />
                 <Route path="/typing" element={<TypingPage />} />
                 <Route path="/quiz" element={<QuizPage />} />
                 <Route path="/gallery" element={<GalleryPage />} />
